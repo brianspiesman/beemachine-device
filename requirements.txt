@@ -1,0 +1,9 @@
+fastapi
+uvicorn[standard]
+websockets
+picamera2
+ultralytics
+tensorflow
+opencv-python-headless
+numpy
+torch

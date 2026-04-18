@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bee Camera Trap</title>
+<style>
+  :root {
+    --yellow: #FFC107;
+    --dark: #1a1a2e;
+    --card: #16213e;
+    --accent: #e94560;
+    --green: #4caf50;
+    --text: #f0f0f0;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    background: var(--dark);
+    color: var(--text);
+    height: 100vh;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* ── Header ─────────────────────────────────── */
+  header {
+    background: linear-gradient(135deg, var(--card), #0f3460);
+    padding: 12px 24px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    border-bottom: 3px solid var(--yellow);
+    flex-shrink: 0;
+  }
+
+  header .bee-icon { font-size: 2rem; }
+
+  header .header-logo {
+    height: 36px;
+    width: auto;
+    object-fit: contain;
+  }
+
+  header h1 {
+    font-size: 1.5rem;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+  }
+
+  header h1 span { color: var(--yellow); }
+
+  .status-dot {
+    width: 12px; height: 12px;
+    border-radius: 50%;
+    background: #666;
+    margin-left: auto;
+    flex-shrink: 0;
+  }
+  .status-dot.connected { background: var(--green); box-shadow: 0 0 8px var(--green); }
+  .status-dot.disconnected { background: var(--accent); }
+
+  .status-label {
+    font-size: 0.85rem;
+    opacity: 0.8;
+  }
+
+  /* ── Main layout ────────────────────────────── */
+  .main {
+    flex: 1;
+    display: flex;
+    gap: 0;
+    overflow: hidden;
+  }
+
+  /* ── Video panel ────────────────────────────── */
+  .video-panel {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    background: #000;
+    min-width: 0;
+  }
+
+  #live-feed {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+    image-rendering: auto;
+  }
+
+  .video-overlay {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    text-align: center;
+    padding: 16px;
+    background: linear-gradient(transparent, rgba(0,0,0,0.7));
+    pointer-events: none;
+  }
+
+  .video-overlay .hint {
+    font-size: 1.1rem;
+    opacity: 0.9;
+  }
+
+  .video-overlay .hint kbd {
+    display: inline-block;
+    background: var(--yellow);
+    color: #000;
+    padding: 4px 16px;
+    border-radius: 6px;
+    font-weight: 700;
+    font-size: 1rem;
+    box-shadow: 0 3px 0 #c49000;
+    margin: 0 4px;
+  }
+
+  /* ── Results panel ──────────────────────────── */
+  .results-panel {
+    width: 33.33%;
+    flex-shrink: 0;
+    background: var(--card);
+    display: flex;
+    flex-direction: column;
+    border-left: 2px solid rgba(255,255,255,0.08);
+    overflow-y: auto;
+  }
+
+  .results-header {
+    padding: 16px 20px;
+    border-bottom: 1px solid rgba(255,255,255,0.08);
+    font-size: 1.1rem;
+    font-weight: 600;
+  }
+
+  /* Waiting state */
+  .waiting-state {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    padding: 40px 20px;
+    text-align: center;
+    opacity: 0.5;
+  }
+
+  .waiting-state .icon { font-size: 3rem; }
+  .waiting-state p { font-size: 0.95rem; line-height: 1.5; }
+
+  /* Result card */
+  .result-card {
+    display: none;
+    flex-direction: column;
+    padding: 20px;
+    gap: 16px;
+    animation: fadeIn 0.4s ease;
+  }
+
+  .result-card.visible {
+    display: flex;
+  }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .crop-container {
+    width: 100%;
+    border-radius: 12px;
+    overflow: hidden;
+    border: 2px solid var(--yellow);
+    background: #000;
+  }
+
+  .crop-container img {
+    width: 100%;
+    height: auto;
+    display: block;
+  }
+
+  .detection-badge {
+    font-size: 0.8rem;
+    opacity: 0.7;
+    text-align: center;
+  }
+
+  /* Species results */
+  .species-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .species-item {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .species-item .rank {
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    opacity: 0.5;
+  }
+
+  .species-item:first-child .rank {
+    color: var(--yellow);
+    opacity: 1;
+    font-weight: 700;
+  }
+
+  .species-item .name {
+    font-style: italic;
+    font-size: 1.05rem;
+  }
+
+  .species-item:first-child .name {
+    font-size: 1.25rem;
+    font-weight: 600;
+    color: var(--yellow);
+  }
+
+  .bar-track {
+    height: 8px;
+    background: rgba(255,255,255,0.08);
+    border-radius: 4px;
+    overflow: hidden;
+  }
+
+  .bar-fill {
+    height: 100%;
+    border-radius: 4px;
+    transition: width 0.6s ease;
+  }
+
+  .species-item:nth-child(1) .bar-fill { background: var(--yellow); }
+  .species-item:nth-child(2) .bar-fill { background: #64b5f6; }
+  .species-item:nth-child(3) .bar-fill { background: #ba68c8; }
+
+  .conf-label {
+    font-size: 0.8rem;
+    opacity: 0.7;
+    text-align: right;
+  }
+
+  /* Timestamp */
+  .timestamp {
+    font-size: 0.75rem;
+    opacity: 0.4;
+    text-align: center;
+    padding-top: 8px;
+    border-top: 1px solid rgba(255,255,255,0.06);
+  }
+
+  /* Error message */
+  .error-msg {
+    display: none;
+    padding: 20px;
+    text-align: center;
+    color: var(--accent);
+    font-size: 1rem;
+    animation: fadeIn 0.3s ease;
+  }
+
+  .error-msg.visible { display: block; }
+
+  /* Flash overlay on trigger */
+  .flash {
+    position: fixed;
+    inset: 0;
+    background: white;
+    opacity: 0;
+    pointer-events: none;
+    z-index: 999;
+  }
+
+  .flash.active {
+    animation: flash 0.3s ease;
+  }
+
+  @keyframes flash {
+    0% { opacity: 0.5; }
+    100% { opacity: 0; }
+  }
+
+  /* Loading spinner */
+  .loading {
+    display: none;
+    padding: 40px 20px;
+    text-align: center;
+    gap: 12px;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .loading.visible {
+    display: flex;
+  }
+
+  .spinner {
+    width: 40px; height: 40px;
+    border: 4px solid rgba(255,255,255,0.1);
+    border-top-color: var(--yellow);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .loading p { opacity: 0.7; font-size: 0.95rem; }
+
+  /* ── Branding & QR codes ────────────────────── */
+  .branding-section {
+    margin-top: auto;
+    padding: 16px 20px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .branding-divider {
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--yellow), transparent);
+    margin-bottom: 4px;
+  }
+
+  .branding-header {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .branding-logo {
+    height: 80px;
+    width: auto;
+    object-fit: contain;
+  }
+
+  .qr-row {
+    display: flex;
+    justify-content: center;
+    gap: 40px;
+  }
+
+  .qr-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .qr-card .qr-img {
+    border-radius: 8px;
+    background: #fff;
+    padding: 6px;
+    width: 120px;
+    height: 120px;
+    object-fit: contain;
+  }
+
+  .store-badge {
+    height: 40px;
+    max-height: 40px;
+    width: auto;
+    object-fit: contain;
+    background: none;
+    padding: 0;
+    border-radius: 0;
+    display: block;
+  }
+
+  .branding-url {
+    text-align: center;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--yellow);
+    opacity: 0.7;
+    letter-spacing: 1px;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <img src="/images/splashLogoSmall.png" alt="Logo" class="header-logo" />
+  <h1>Camera Trap</h1>
+  <span class="status-label" id="status-text">Connecting...</span>
+  <div class="status-dot" id="status-dot"></div>
+</header>
+
+<div class="main">
+  <!-- Live video feed -->
+  <div class="video-panel">
+    <img id="live-feed" alt="Live camera feed" />
+    <div class="video-overlay">
+      <p class="hint">Press <kbd>SPACE</kbd> to identify a bee!</p>
+    </div>
+  </div>
+
+  <!-- Classification results -->
+  <div class="results-panel">
+    <div class="results-header">Identification Results</div>
+
+    <!-- Waiting state -->
+    <div class="waiting-state" id="waiting-state">
+      <div class="icon">&#x1F50D;</div>
+      <p>Press the <strong>spacebar</strong> to capture a photo and identify the bee species!</p>
+    </div>
+
+    <!-- Loading state -->
+    <div class="loading" id="loading-state">
+      <div class="spinner"></div>
+      <p>Identifying bee species...</p>
+    </div>
+
+    <!-- Error state -->
+    <div class="error-msg" id="error-state"></div>
+
+    <!-- Result card -->
+    <div class="result-card" id="result-card">
+      <div class="crop-container">
+        <img id="crop-image" alt="Detected bee" />
+      </div>
+      <div class="detection-badge" id="detection-badge"></div>
+      <div class="species-list" id="species-list"></div>
+      <div class="timestamp" id="result-timestamp"></div>
+    </div>
+
+    <!-- Branding & QR codes -->
+    <div class="branding-section">
+      <div class="branding-divider"></div>
+      <div class="branding-header">
+        <img src="/images/splashLogoSmall.png" alt="BeeMachine" class="branding-logo" />
+      </div>
+      <div class="qr-row">
+        <div class="qr-card">
+          <img id="qr-android" class="qr-img" src="/qr/android" alt="Google Play QR" />
+          <img src="/images/google-play.png" alt="Get it on Google Play" class="store-badge" height="40" />
+        </div>
+        <div class="qr-card">
+          <img id="qr-apple" class="qr-img" src="/qr/apple" alt="App Store QR" />
+          <img src="/images/Apple%20App%20store.png" alt="Download on the App Store" class="store-badge" height="40" />
+        </div>
+      </div>
+      <div class="branding-url">beemachine.ai</div>
+    </div>
+  </div>
+</div>
+
+<div class="flash" id="flash"></div>
+
+<script>
+(function () {
+  // ── Elements ──────────────────────────────────
+  const liveFeed = document.getElementById('live-feed');
+  const statusDot = document.getElementById('status-dot');
+  const statusText = document.getElementById('status-text');
+  const waitingState = document.getElementById('waiting-state');
+  const loadingState = document.getElementById('loading-state');
+  const errorState = document.getElementById('error-state');
+  const resultCard = document.getElementById('result-card');
+  const cropImage = document.getElementById('crop-image');
+  const detectionBadge = document.getElementById('detection-badge');
+  const speciesList = document.getElementById('species-list');
+  const resultTimestamp = document.getElementById('result-timestamp');
+  const flash = document.getElementById('flash');
+
+  let ws = null;
+  let triggerPending = false;
+
+  // ── WebSocket connection ──────────────────────
+  function connect() {
+    const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const url = `${protocol}//${location.host}/ws`;
+
+    ws = new WebSocket(url);
+    ws.binaryType = 'arraybuffer';
+
+    ws.onopen = () => {
+      statusDot.className = 'status-dot connected';
+      statusText.textContent = 'Live';
+    };
+
+    ws.onclose = () => {
+      statusDot.className = 'status-dot disconnected';
+      statusText.textContent = 'Reconnecting...';
+      setTimeout(connect, 2000);
+    };
+
+    ws.onerror = () => {
+      ws.close();
+    };
+
+    ws.onmessage = (event) => {
+      if (event.data instanceof ArrayBuffer) {
+        // Binary = JPEG frame
+        const blob = new Blob([event.data], { type: 'image/jpeg' });
+        const url = URL.createObjectURL(blob);
+        const oldUrl = liveFeed.src;
+        liveFeed.src = url;
+        if (oldUrl && oldUrl.startsWith('blob:')) {
+          URL.revokeObjectURL(oldUrl);
+        }
+      } else {
+        // Text = JSON result
+        handleResult(JSON.parse(event.data));
+      }
+    };
+  }
+
+  // ── Trigger ───────────────────────────────────
+  function sendTrigger() {
+    if (!ws || ws.readyState !== WebSocket.OPEN || triggerPending) return;
+
+    triggerPending = true;
+
+    // Flash effect
+    flash.classList.remove('active');
+    void flash.offsetWidth;
+    flash.classList.add('active');
+
+    // Show loading
+    showState('loading');
+
+    ws.send(JSON.stringify({ action: 'trigger' }));
+  }
+
+  // ── Handle result ─────────────────────────────
+  function handleResult(data) {
+    triggerPending = false;
+
+    if (data.error) {
+      errorState.textContent = data.error;
+      showState('error');
+      return;
+    }
+
+    // Crop image
+    cropImage.src = 'data:image/jpeg;base64,' + data.crop_image;
+
+    // Detection confidence
+    const detConf = (data.detection_confidence * 100).toFixed(0);
+    detectionBadge.textContent = `Detection confidence: ${detConf}%`;
+
+    // Top-3 species
+    speciesList.innerHTML = '';
+    const ranks = ['Best match', '2nd match', '3rd match'];
+    data.top3.forEach((item, i) => {
+      const name = item.species.replace(/_/g, ' ');
+      const pct = (item.confidence * 100).toFixed(1);
+      const barWidth = Math.max(2, item.confidence * 100);
+
+      const el = document.createElement('div');
+      el.className = 'species-item';
+      el.innerHTML = `
+        <div class="rank">${ranks[i]}</div>
+        <div class="name">${escapeHtml(name)}</div>
+        <div class="bar-track">
+          <div class="bar-fill" style="width: 0%"></div>
+        </div>
+        <div class="conf-label">${pct}%</div>
+      `;
+      speciesList.appendChild(el);
+
+      // Animate bar after render
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          el.querySelector('.bar-fill').style.width = barWidth + '%';
+        });
+      });
+    });
+
+    // Timestamp
+    if (data.timestamp) {
+      const t = new Date(data.timestamp);
+      resultTimestamp.textContent = t.toLocaleTimeString();
+    }
+
+    showState('result');
+  }
+
+  // ── UI state management ───────────────────────
+  function showState(state) {
+    waitingState.style.display = state === 'waiting' ? '' : 'none';
+    loadingState.classList.toggle('visible', state === 'loading');
+    errorState.classList.toggle('visible', state === 'error');
+    resultCard.classList.toggle('visible', state === 'result');
+  }
+
+  function escapeHtml(text) {
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+  }
+
+  // ── Keyboard listener ─────────────────────────
+  document.addEventListener('keydown', (e) => {
+    if (e.code === 'Space' || e.key === ' ') {
+      e.preventDefault();
+      sendTrigger();
+    }
+  });
+
+  // ── Start ─────────────────────────────────────
+  connect();
+})();
+</script>
+</body>
+</html>
